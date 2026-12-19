@@ -46,11 +46,14 @@ export function corridorDetails(
     ? `After ${via[via.length - 1].name}, tell the ${c.mode === "bus" ? "conductor" : "driver"} you're getting down at ${to.name}.`
     : `Tell the ${c.mode === "bus" ? "conductor" : "driver"} early that you're getting down at ${to.name}.`
 
+  // No mapped stop there: say so instead of sounding sure.
+  const ask = from.approx ? ` We don't have the exact spot, so ask anyone nearby where ${callName(terminal)} vehicles stop.` : ""
+
   if (c.mode === "bus") {
     return [
-      `Go to ${from.board}.`,
+      `Go to ${from.board}.${ask}`,
       `Look for a bus (korope or minibus) loading for ${terminal.name} — the conductor will be shouting "${callName(terminal)}!". This is the ${c.name} line.`,
-      `Before you enter, ask the conductor "${callName(to)}?" and enter when he says yes.`,
+      `Before you enter, ask the conductor "${callName(to)}?" and enter when they say yes.`,
       `${passing} The ride is about ${rideMinutes} min.`,
       getReady,
       `Get down at ${to.board}.`,
@@ -59,9 +62,9 @@ export function corridorDetails(
   }
   if (c.mode === "taxi") {
     return [
-      `Go to ${from.board}.`,
+      `Go to ${from.board}.${ask}`,
       `Stand on the side of the road where traffic heads towards ${terminal.name}, and wave down a green-and-white taxi.`,
-      `Tell the driver "${callName(to)}". If he's going that way he'll let you in — you share the cab with other passengers ("along").`,
+      `Tell the driver "${callName(to)}". If they're going that way they'll let you in — you share the cab with other passengers ("along").`,
       `${passing} The ride is about ${rideMinutes} min.`,
       getReady,
       `Get down at ${to.board}.`,
@@ -69,7 +72,7 @@ export function corridorDetails(
     ]
   }
   return [
-    `Go to ${from.board}. Keke heading to ${terminal.name} load there.`,
+    `Go to ${from.board}. Keke heading to ${terminal.name} load there.${ask}`,
     `Tell the rider "${callName(to)}" and agree the fare — about ${naira(fare)} — before you sit.`,
     `Get down at ${to.board}.`,
   ]
@@ -117,7 +120,7 @@ export function taxiDetails(
         : `Cabs are fewer here — wait by the main road or junction${area ? ` in ${area}` : ""} and wave one down.`
   return [
     where,
-    `Tell the driver "${b.name}". On a busy road he may carry other passengers going the same way ("along"), which keeps it cheap.`,
+    `Tell the driver "${b.name}". On a busy road they may carry other passengers going the same way ("along"), which keeps it cheap.`,
     direction === "access"
       ? `Get down at ${at(b)}.`
       : `If you want to go straight to the gate on your own, ask for a "drop" — it costs more, so agree the price first.`,

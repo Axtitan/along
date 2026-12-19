@@ -4,15 +4,9 @@ import { useEffect, useRef, useState } from "react"
 import { IconX } from "@tabler/icons-react"
 import { useAppStore } from "@/lib/store"
 import { getCloudVoices } from "@/lib/tts-config"
+import { ISSUES, ridesFor, submitReport, type Report } from "@/lib/reports"
 
 type SettingsTab = "voice" | "report"
-
-const ISSUES = [
-  { value: "wrong_fare", label: "Fare is wrong" },
-  { value: "no_keke", label: "Keke / okada not allowed here" },
-  { value: "stop_moved", label: "Stop or park has moved" },
-  { value: "route_changed", label: "Vehicles don't run this way" },
-]
 
 export function SettingsDialog() {
   const open = useAppStore((s) => s.settingsOpen)
@@ -22,7 +16,10 @@ export function SettingsDialog() {
   const voice = useAppStore((s) => s.voice)
   const setVoice = useAppStore((s) => s.setVoice)
   const showToast = useAppStore((s) => s.showToast)
+  const journey = useAppStore((s) => (s.panel === "planner" ? undefined : s.routes[s.selected]))
   const [tab, setTab] = useState<SettingsTab>("voice")
+  const [sending, setSending] = useState(false)
+  const rides = ridesFor(journey)
   const ref = useRef<HTMLDialogElement>(null)
   const cloudVoices = getCloudVoices()
 
@@ -33,17 +30,21 @@ export function SettingsDialog() {
     if (!open && d.open) d.close()
   }, [open])
 
-  const handleReport = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleReport = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    // Reports aren't sent anywhere yet: there is no backend. Keep them on the device for now.
-    const form = new FormData(e.currentTarget)
-    try {
-      const list = JSON.parse(localStorage.getItem("along-reports") || "[]")
-      list.push({ issue: form.get("issue"), details: form.get("details"), at: new Date().toISOString() })
-      localStorage.setItem("along-reports", JSON.stringify(list.slice(-50)))
-    } catch {}
-    e.currentTarget.reset()
-    showToast("Thanks — your report was saved on this device.")
+    const el = e.currentTarget
+    const form = new FormData(el)
+    setSending(true)
+    const sent = await submitReport({
+      issue: form.get("issue") as Report["issue"],
+      details: String(form.get("details") ?? ""),
+      rides,
+    })
+    setSending(false)
+    el.reset()
+    showToast(
+      sent ? "Thanks — your report was sent." : "Saved on this phone. Along will try to send it next time you open the app.",
+    )
     setOpen(false)
   }
 
@@ -125,7 +126,8 @@ export function SettingsDialog() {
         {tab === "report" && (
           <form onSubmit={handleReport} className="mt-5 flex flex-col gap-2">
             <p className="mb-1 text-xs leading-relaxed text-ink/55">
-              Spotted something wrong? Reports help us correct fares, stops and where keke can go.
+              Spotted something wrong? Reports help us correct fares, stops and where keke can go. Don&apos;t include
+              your name or phone number.
             </p>
             {ISSUES.map((opt, i) => (
               <label
@@ -141,12 +143,19 @@ export function SettingsDialog() {
               placeholder="Where was it, and what's the correct info? (optional)"
               className="mt-1 w-full rounded-xl border border-line px-3 py-2.5 text-sm outline-none focus:border-violet focus:ring-2 focus:ring-violet/20"
               rows={3}
+              maxLength={1000}
             />
+            {rides.length > 0 && (
+              <p className="text-xs leading-relaxed text-ink/55">
+                We&apos;ll attach the route you&apos;re looking at ({rides.join("; ")}), not your start or destination.
+              </p>
+            )}
             <button
               type="submit"
-              className="mt-2 flex h-11 items-center justify-center rounded-xl bg-ink text-sm font-semibold text-white hover:bg-black"
+              disabled={sending}
+              className="mt-2 flex h-11 items-center justify-center rounded-xl bg-ink text-sm font-semibold text-white hover:bg-black disabled:opacity-60"
             >
-              Save report
+              {sending ? "Sending…" : "Send report"}
             </button>
           </form>
         )}

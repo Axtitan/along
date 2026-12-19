@@ -38,7 +38,7 @@ const LANDMARKS: Row[] = [
   ["Magicland Amusement Park", 9.0428, 7.4529, "Leisure, Kukwaba"],
   ["Abuja City Gate", 9.0357, 7.4486, "Landmark, Kukwaba"],
   ["Nicon Junction", 9.0957, 7.4753, "Junction, Maitama"],
-  ["Nnamdi Azikiwe International Airport", 9.0068, 7.2631, "Airport"],
+  ["Nnamdi Azikiwe International Airport", 9.00457, 7.27035, "Airport"],
 ]
 
 /** Neighbourhoods, districts and towns from OpenStreetMap place nodes (ODbL). */

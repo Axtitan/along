@@ -24,7 +24,16 @@ export interface Hub {
   kind: string
   /** Where exactly to stand, e.g. "Berger Bus Stop on Herbert Macaulay Way, beside Berger Park" */
   board: string
+  /** True when no bus stop is mapped there: we know the road, not the exact spot. Needs a field check. */
+  approx?: boolean
   aliases?: string[]
+}
+
+export interface FareCheck {
+  from: string
+  to: string
+  fare: number
+  source: string
 }
 
 export interface Corridor {
@@ -37,8 +46,8 @@ export interface Corridor {
   speed: number
   /** Typical wait to board, minutes */
   wait: number
-  /** Reported fare for the full length (naira) and the source it came from */
-  fareCheck?: { from: string; to: string; fare: number; source: string }
+  /** Published fares (naira) for trips along this line, each with the article it came from */
+  fareChecks?: FareCheck[]
 }
 
 export interface GeoPoint {
@@ -64,12 +73,15 @@ export interface Leg {
   tip?: string
   coords: [number, number][]
   corridor?: string
+  /** Boarding points of a line ride; `from`/`to` may be replaced by the person's own start and end */
+  boardName?: string
+  dropName?: string
   /** Detailed, ordered instructions for this leg (where to stand, what to say, where to drop) */
   details: string[]
   /** Corridor stops passed on the way (excluding board and drop) */
   via?: string[]
-  /** Points the road route must pass through (lat, lng), boarding point first */
-  waypoints?: [number, number][]
+  /** Line rides: which line, and the stop numbers (from lib/network.ts) you board and drop at */
+  ride?: { line: string; from: number; to: number }
 }
 
 export interface Journey {

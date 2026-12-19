@@ -6,12 +6,14 @@ import type { TransportMode } from "./types"
  * Bus / korope (per ride, whole corridor or part of it)
  *   Kubwa–Berger ₦1,000 · New Nyanya–Ministry of Finance ₦1,000 · Kuje–Lugbe ₦800–900
  *   Apo Resettlement–Gudu ₦500 · Gudu–Lugbe ₦500–800 (ICIR, 10 Mar 2026)
- *   Lugbe–Berger ₦1,000 · Berger–Zuba ₦1,800 · Berger–Karmo ₦700 · Kuje–Berger ₦1,500 (Leadership, 2026)
- *   AUMTCO / CNG buses ₦700 flat where they still run (Daily Trust, Apr 2026)
+ *   Lugbe–Berger ₦1,000 · Berger–Zuba ₦1,800 · Berger–Karmo ₦700 · Nyanya–Jabi ₦1,700
+ *   (Daily Trust, 17 Mar 2026) · Kuje–Berger ₦1,500 (Nigerian Observer/NAN, 13 Mar 2026)
+ *   Nyanya–Federal Secretariat ₦1,000 (Leadership, 4 Oct 2026)
+ *   AUMTCO buses ₦700, no route given (Daily Trust, 27 Apr 2026)
  *   → about ₦250 + ₦40 per road-km, minimum ₦300.
  *
  * Shared city cab ("along" taxi)
- *   Wuse–Federal Secretariat ₦500 · Kubwa–Wuse cab ₦1,200 (Daily Trust, Apr 2026)
+ *   Jabi–Area 1 ₦700 (Daily Trust, 17 Mar 2026) · Kubwa–Wuse cab ₦1,200 (Daily Trust, 27 Apr 2026)
  *   → about ₦150 + ₦55 per road-km, minimum ₦300.
  *
  * Keke (tricycle)

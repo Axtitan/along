@@ -41,24 +41,35 @@ function corridorKm(c: Corridor, i: number, j: number) {
   return d * CORRIDOR_ROAD_FACTOR
 }
 
-/** Scale a corridor's distance-based fare so its full run matches the published fare check. */
-function corridorScale(c: Corridor) {
-  if (!c.fareCheck) return 1
-  const i = c.stops.indexOf(c.fareCheck.from)
-  const j = c.stops.indexOf(c.fareCheck.to)
-  if (i < 0 || j < 0) return 1
-  const model = baseFare(c.mode, corridorKm(c, i, j))
-  return Math.min(1.6, Math.max(0.7, c.fareCheck.fare / model))
+/**
+ * How far published fares on this line differ from the distance model. With several checks
+ * (Kubwa ₦1,000 and Zuba ₦1,800 from Berger), trips in between are interpolated by distance.
+ */
+function fareScale(c: Corridor): (km: number) => number {
+  const points = (c.fareChecks ?? [])
+    .map((f) => {
+      const d = corridorKm(c, c.stops.indexOf(f.from), c.stops.indexOf(f.to))
+      return { d, scale: f.fare / baseFare(c.mode, d) }
+    })
+    .sort((a, b) => a.d - b.d)
+  if (!points.length) return () => 1
+  return (km) => {
+    const after = points.findIndex((p) => p.d >= km)
+    if (after === 0) return points[0].scale
+    if (after < 0) return points[points.length - 1].scale
+    const [a, b] = [points[after - 1], points[after]]
+    return a.scale + ((km - a.d) / (b.d - a.d)) * (b.scale - a.scale)
+  }
 }
 
 const VEHICLE_WORD: Record<Corridor["mode"], string> = { bus: "Bus", taxi: "Shared cab", keke: "Keke" }
 
-function corridorLeg(c: Corridor, i: number, j: number, scale: number): Leg {
+function corridorLeg(c: Corridor, i: number, j: number, scale: (km: number) => number): Leg {
   const from = HUB_MAP[c.stops[i]]
   const to = HUB_MAP[c.stops[j]]
   const terminal = HUB_MAP[j > i ? c.stops[c.stops.length - 1] : c.stops[0]]
   const d = corridorKm(c, i, j)
-  const fare = fareRange(baseFare(c.mode, d) * scale)
+  const fare = fareRange(baseFare(c.mode, d) * scale(d))
   const rideMinutes = Math.max(1, Math.round((d / c.speed) * 60))
   const step = j > i ? 1 : -1
   const path: Hub[] = []
@@ -75,22 +86,31 @@ function corridorLeg(c: Corridor, i: number, j: number, scale: number): Leg {
     tip: `${c.name} line, towards ${terminal.name}`,
     details: corridorDetails(c, from, to, terminal, via, fare, rideMinutes),
     via: via.map((h) => h.name),
-    waypoints: path.map((h) => [h.lat, h.lng] as [number, number]),
+    ride: { line: c.id, from: i, to: j },
     coords: path.map((h) => [h.lat, h.lng] as [number, number]),
     corridor: c.name,
+    boardName: from.name,
+    dropName: to.name,
   }
 }
 
 const HUB_EDGES: Record<string, Edge[]> = Object.fromEntries(HUBS.map((h) => [h.id, [] as Edge[]]))
 
 for (const c of CORRIDORS) {
-  const scale = corridorScale(c)
+  const scale = fareScale(c)
   for (let i = 0; i < c.stops.length; i++) {
     for (let j = 0; j < c.stops.length; j++) {
       if (i === j) continue
       HUB_EDGES[c.stops[i]].push({ to: c.stops[j], leg: corridorLeg(c, i, j, scale), boards: true })
     }
   }
+}
+
+/** One ride on a named line between two of its stops. */
+export function lineLeg(line: string, from: string, to: string): Leg {
+  const c = CORRIDORS.find((x) => x.name === line)
+  if (!c) throw new Error(`No line called ${line}`)
+  return corridorLeg(c, c.stops.indexOf(from), c.stops.indexOf(to), fareScale(c))
 }
 
 // Short walking transfers between nearby boarding points
@@ -208,6 +228,14 @@ function connectorLegs(a: Place, b: Place, zone: Zone, direction: "access" | "eg
   return legs
 }
 
+/** Further than this, people take a line rather than one long cab to or from a boarding point. */
+const MAX_CONNECTOR_CAB_KM = 6
+
+/** Drop long cab hops to a boarding point, unless it's the nearest one and there's no other way. */
+function trimLongCabs(legs: Leg[], nearest: boolean) {
+  return legs.filter((l) => l.mode !== "taxi" || nearest || l.distance <= MAX_CONNECTOR_CAB_KM * 1000)
+}
+
 /** A keke/okada can only do a trip if both ends are somewhere it is allowed to operate. */
 function stricter(a: Zone, b: Zone): Zone {
   if (a === "core" || b === "core") return "core"
@@ -275,12 +303,12 @@ function buildGraph(origin: GeoPoint, destination: GeoPoint) {
   if (!dHubs.length) dHubs = nearestHubs(destination, 2, 40)
 
   for (const h of oHubs) {
-    for (const leg of connectorLegs(origin, h, stricter(oZone, zoneOf(h)), "access")) {
+    for (const leg of trimLongCabs(connectorLegs(origin, h, stricter(oZone, zoneOf(h)), "access"), h === oHubs[0])) {
       extra[ORIGIN].push({ to: h.id, leg, boards: leg.mode !== "walk" })
     }
   }
   for (const h of dHubs) {
-    toDest[h.id] = connectorLegs(h, destination, stricter(zoneOf(h), dZone), "egress").map((leg) => ({
+    toDest[h.id] = trimLongCabs(connectorLegs(h, destination, stricter(zoneOf(h), dZone), "egress"), h === dHubs[0]).map((leg) => ({
       to: DEST,
       leg,
       boards: leg.mode !== "walk",

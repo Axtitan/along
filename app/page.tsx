@@ -4,6 +4,7 @@ import dynamic from "next/dynamic"
 import { useEffect } from "react"
 import { IconChevronDown, IconChevronUp, IconSettings } from "@tabler/icons-react"
 import { useAppStore } from "@/lib/store"
+import { flushReports } from "@/lib/reports"
 import { PlannerPanel } from "@/components/planner-panel"
 import { ResultsPanel } from "@/components/results-panel"
 import { NavigationPanel } from "@/components/navigation-panel"
@@ -42,6 +43,11 @@ export default function Page() {
       const v = localStorage.getItem("alongVoice")
       if (v) useAppStore.setState({ voiceName: v })
     } catch {}
+  }, [])
+
+  // Send any reports that couldn't go out last time.
+  useEffect(() => {
+    flushReports()
   }, [])
 
   return (
